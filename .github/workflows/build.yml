@@ -4,19 +4,23 @@ name: Build GGSpoof
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches:
+      - main
 
 jobs:
   build:
     runs-on: macos-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout
+        uses: actions/checkout@v4
 
-      - name: Build dylib
+      - name: Build GGSpoof dylib
         run: |
+          set -e
           mkdir -p out
-          xcrun -sdk iphoneos clang \
+
+          xcrun --sdk iphoneos clang \
             -arch arm64 \
             -miphoneos-version-min=14.0 \
             -dynamiclib \
@@ -24,11 +28,20 @@ jobs:
             -fblocks \
             -framework Foundation \
             -framework UIKit \
+            -framework CoreGraphics \
+            -install_name @rpath/GGSpoof.dylib \
             Tweak.m \
             -o out/GGSpoof.dylib
-          codesign -f -s - out/GGSpoof.dylib
 
-      - uses: actions/upload-artifact@v4
+          codesign --force --sign - out/GGSpoof.dylib
+
+          file out/GGSpoof.dylib
+          ls -lh out/GGSpoof.dylib
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
         with:
           name: GGSpoof-arm64
           path: out/GGSpoof.dylib
+          if-no-files-found: error
+          retention-days: 7
